@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile representing a citizen or admin of the RW",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique Firebase Auth UID of the user"
+        },
+        "username": {
+          "type": "string",
+          "description": "Display username"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the user"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the user"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "URL of the user profile avatar"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["citizen", "admin"],
+          "description": "The user role"
+        },
+        "rt": {
+          "type": "string",
+          "description": "RT selection (e.g., RT 01)"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number of the user"
+        }
+      },
+      "required": ["id", "username", "email", "name", "role", "rt", "phone"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Citizen complaint report",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique report identifier"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the complaint"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Keamanan", "Infrastruktur", "Kebersihan", "Administrasi", "Lainnya"],
+          "description": "Category of the complaint"
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the complaint"
+        },
+        "rt": {
+          "type": "string",
+          "description": "Relevant RT unit"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "diproses", "selesai", "ditolak"],
+          "description": "Current resolution status of the report"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Attached complaint picture URL"
+        },
+        "citizenId": {
+          "type": "string",
+          "description": "UID of the citizen reporting"
+        },
+        "citizenName": {
+          "type": "string",
+          "description": "Name of the citizen reporting"
+        },
+        "citizenAvatar": {
+          "type": "string",
+          "description": "Avatar URL of the citizen reporting"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of reporting (YYYY-MM-DD)"
+        },
+        "adminNotes": {
+          "type": "string",
+          "description": "Admin response feedback"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server Timestamp as ISO string"
+        }
+      },
+      "required": ["id", "title", "category", "description", "rt", "status", "citizenId", "citizenName", "date"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "News or activity announcements from the RW management",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique announcement identifier"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the announcement"
+        },
+        "content": {
+          "type": "string",
+          "description": "Full HTML or markdown description content"
+        },
+        "date": {
+          "type": "string",
+          "description": "Publish date of the announcement"
+        },
+        "author": {
+          "type": "string",
+          "description": "Author or publisher name"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Penting", "Informasi", "Kegiatan"],
+          "description": "Type of announcement"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Cover banner picture URL"
+        }
+      },
+      "required": ["id", "title", "content", "date", "author", "category"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Community activity picture or gallery showcase",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier"
+        },
+        "title": {
+          "type": "string",
+          "description": "Caption of the activity picture"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the activity"
+        },
+        "description": {
+          "type": "string",
+          "description": "Short caption description"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Gallery picture URL"
+        },
+        "date": {
+          "type": "string",
+          "description": "Activity date"
+        },
+        "likes": {
+          "type": "integer",
+          "description": "Like counter"
+        }
+      },
+      "required": ["id", "title", "category", "description", "imageUrl", "date", "likes"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Push notification details for users",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of target user"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short headline"
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed notification body"
+        },
+        "date": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the user read the notification"
+        },
+        "reportId": {
+          "type": "string",
+          "description": "The optional associated complaint ID"
+        }
+      },
+      "required": ["id", "userId", "title", "message", "date", "isRead"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles keyed by their Auth UID"
+    },
+    "reports/{reportId}": {
+      "schema": "Report",
+      "description": "Collection of citizen reports"
+    },
+    "announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Collection of public announcements"
+    },
+    "gallery_items/{galleryItemId}": {
+      "schema": "GalleryItem",
+      "description": "Collection of community activity gallery cards"
+    },
+    "notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Collection of notification messages targeted at specific citizens"
+    }
+  }
+}

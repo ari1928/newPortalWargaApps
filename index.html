@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Google AI Studio App</title>
+    <script>
+      (function() {
+        try {
+          if (typeof window !== 'undefined') {
+            if (typeof window.FormData === 'undefined') {
+              var DummyFormData = function() {};
+              DummyFormData.prototype.append = function() {};
+              DummyFormData.prototype.delete = function() {};
+              DummyFormData.prototype.get = function() { return null; };
+              DummyFormData.prototype.getAll = function() { return []; };
+              DummyFormData.prototype.has = function() { return false; };
+              DummyFormData.prototype.set = function() {};
+              DummyFormData.prototype.keys = function() { return { next: function() { return { done: true }; } }; };
+              DummyFormData.prototype.values = function() { return { next: function() { return { done: true }; } }; };
+              DummyFormData.prototype.entries = function() { return { next: function() { return { done: true }; } }; };
+              DummyFormData.prototype.forEach = function() {};
+              window.FormData = DummyFormData;
+            } else if (!window.FormData.prototype.keys) {
+              window.FormData.prototype.keys = function() { return { next: function() { return { done: true }; } }; };
+              window.FormData.prototype.values = function() { return { next: function() { return { done: true }; } }; };
+              window.FormData.prototype.entries = function() { return { next: function() { return { done: true }; } }; };
+              window.FormData.prototype.forEach = function() {};
+            }
+          }
+        } catch (e) {
+          console.warn("FormData guard warning:", e);
+        }
+
+        try {
+          var originalFetch = window.fetch;
+          var customFetch = originalFetch;
+          Object.defineProperty(window, 'fetch', {
+            get: function() {
+              return customFetch;
+            },
+            set: function(val) {
+              customFetch = val;
+            },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (e) {
+          console.warn("Failed to define window.fetch descriptor:", e);
+        }
+
+        try {
+          if (typeof globalThis !== 'undefined') {
+            var originalGlobalFetch = globalThis.fetch;
+            var customGlobalFetch = originalGlobalFetch;
+            Object.defineProperty(globalThis, 'fetch', {
+              get: function() {
+                return customGlobalFetch;
+              },
+              set: function(val) {
+                customGlobalFetch = val;
+              },
+              configurable: true,
+              enumerable: true
+            });
+          }
+        } catch (e) {
+          console.warn("Failed to define globalThis.fetch descriptor:", e);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net (Rule 1)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Global Security Helper Primitives (Phase 3)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    // Check if current user is an admin by querying their user document
+    function isAdmin() {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Entity-Specific Schema/Type Validation Helpers (Rule 2)
+    function isValidUser(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 50 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.role in ['citizen', 'admin'] &&
+             data.rt is string && data.rt.size() <= 10 &&
+             data.phone is string && data.phone.size() <= 20;
+    }
+
+    function isValidReport(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() >= 5 && data.title.size() <= 150 &&
+             data.category in ['Keamanan', 'Infrastruktur', 'Kebersihan', 'Administrasi', 'Lainnya'] &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+             data.rt is string && data.rt.size() <= 10 &&
+             data.status in ['pending', 'diproses', 'selesai', 'ditolak'] &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+             data.citizenId is string && data.citizenId.size() <= 128 &&
+             data.citizenName is string && data.citizenName.size() <= 100 &&
+             (!('citizenAvatar' in data) || (data.citizenAvatar is string && data.citizenAvatar.size() <= 1000)) &&
+             data.date is string && data.date.size() <= 20 &&
+             (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 1000));
+    }
+
+    function isValidAnnouncement(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() >= 5 && data.title.size() <= 200 &&
+             data.content is string && data.content.size() >= 10 && data.content.size() <= 10000 &&
+             data.date is string && data.date.size() <= 20 &&
+             data.author is string && data.author.size() <= 100 &&
+             data.category in ['Penting', 'Informasi', 'Kegiatan'] &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000));
+    }
+
+    function isValidGalleryItem(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
+             data.category is string && data.category.size() <= 50 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+             data.date is string && data.date.size() <= 20 &&
+             data.likes is int;
+    }
+
+    function isValidNotification(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() <= 150 &&
+             data.message is string && data.message.size() <= 500 &&
+             data.date is string && data.date.size() <= 50 &&
+             data.isRead is bool &&
+             (!('reportId' in data) || (data.reportId is string && data.reportId.size() <= 128));
+    }
+
+    // --- Collections Match Rules ---
+
+    // 1. Users Profiles
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && incoming().role == 'citizen';
+      allow update: if (isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && incoming().role == existing().role && incoming().email == existing().email) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 2. Reports (Aduan Warga)
+    match /reports/{reportId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) && incoming().citizenId == request.auth.uid && incoming().status == 'pending' && !('adminNotes' in incoming());
+      allow update: if (
+        isSignedIn() && isValidId(reportId) && isValidReport(incoming()) && (
+          // Action 1: Citizen self-edit of a pending report (status cannot be changed by citizen)
+          (existing().citizenId == request.auth.uid && incoming().citizenId == request.auth.uid && existing().status == 'pending' && incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'rt', 'imageUrl'])) ||
+          // Action 2: Admin updating status or adding resolution feedback notes
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasAny(['status', 'adminNotes']))
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 3. Announcements (Pengumuman)
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 4. Gallery Items (Galeri Kegiatan)
+    match /gallery_items/{galleryItemId} {
+      allow get, list: if isSignedIn();
+      allow create, delete: if isAdmin() && isValidId(galleryItemId);
+      allow update: if (isAdmin() && isValidId(galleryItemId) && isValidGalleryItem(incoming())) || (
+        // Action: Citizen liking/unliking a gallery image
+        isSignedIn() && isValidId(galleryItemId) && isValidGalleryItem(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['likes']) &&
+        (incoming().likes == existing().likes + 1 || incoming().likes == existing().likes - 1)
+      );
+    }
+
+    // 5. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid; // Secure Query List Enforcer
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) && existing().userId == request.auth.uid && incoming().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
+    }
+  }
+}
